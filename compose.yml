@@ -1,0 +1,35 @@
+# Santa Photos on TrueNAS SCALE: Apps → Discover Apps → ⋮ → Install via YAML, paste this file.
+# The image is built automatically by GitHub from https://github.com/stephan-brumbaugh/santa-photos
+#
+# Before the first start, create this dataset (TrueNAS: Datasets → Add Dataset, preset "Apps"):
+#   /mnt/HomeLab/santa-photos
+# Photos you upload at /admin are stored in /mnt/HomeLab/santa-photos/photos/<folder number>/
+services:
+  santa-photos:
+    image: ghcr.io/stephan-brumbaugh/santa-photos:latest
+    pull_policy: always
+    container_name: santa-photos
+    restart: unless-stopped
+    user: "568:568"            # TrueNAS "apps" user; needs write access to the dataset
+    ports:
+      - "13110:8080"
+    environment:
+      ADMIN_PASSWORD: "change-me-please"     # for http://<truenas-ip>:13110/admin (any username)
+      PUBLIC_URL: "https://santa.example.com"  # the address people will use (your reverse-proxy domain)
+      ACCESS_CODE: "santa2026"               # visitors need this; the links from /admin include it. "" = no code
+      SITE_TITLE: "Breakfast with Santa"
+      SITE_SUBTITLE: "Your photos from the craft show"
+      FOLDER_LABEL: "Family"                 # folders show as "Family 01", "Family 02", …
+      ZIP_NAME: "Breakfast-with-Santa-Photos"
+      TZ: America/Chicago
+    volumes:
+      - /mnt/HomeLab/santa-photos:/data
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
