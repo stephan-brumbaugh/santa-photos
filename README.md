@@ -2,7 +2,7 @@
 
 A small self-hosted gallery for handing out Breakfast with Santa photos.
 
-- **Visitors** see every numbered folder as a group ("Family 01", "Family 02", …). They can open photos full screen, swipe through them, and download one photo, one group as a zip, or **all photos** as one zip. On phones, **Save to phone** puts a photo straight into the camera roll.
+- **Visitors** see every numbered folder as a group ("Group 01", "Group 02", …), and they browse to find their own family. They can open photos full screen, swipe through them, and download one photo, one group as a zip, or **all photos** as one zip. On phones, **Save to phone** puts a photo straight into the camera roll.
 - **Access code.** Visitors need the code, but the links you copy from the admin page already include it, so people just tap the link and go straight in. The site also tells search engines to stay away.
 - **Admin at `/admin`, protected by a password.** Drag your `100CANON` folder in from your browser to upload, and copy the links to send to each family.
 
@@ -51,7 +51,7 @@ Point your domain at `http://<truenas-ip>:13110`. For downloads of the 1 GB "all
 
 ### 6. Send the links
 
-The **Links to send** section on `/admin` has one link to the whole site and a direct link for each family, each with a **Copy** button.
+Copy the site link from **Links to send** on `/admin` and send that one link to everyone who registered. It opens every group, with the access code built in. Each group also has its own link there if you ever need it.
 
 ---
 
@@ -63,7 +63,7 @@ The **Links to send** section on `/admin` has one link to the whole site and a d
 | `ACCESS_CODE` | – | Code that visitors need. Links from `/admin` include it. If it's empty, anyone with the address can see the photos. |
 | `PUBLIC_URL` | – | Your public address, used to build the links on `/admin`. |
 | `SITE_TITLE` / `SITE_SUBTITLE` | Breakfast with Santa / … | Page heading. |
-| `FOLDER_LABEL` | `Family` | The word shown before each folder number. |
+| `FOLDER_LABEL` | `Group` | The word shown before each folder number. |
 | `ZIP_NAME` | `Breakfast-with-Santa-Photos` | Name of the downloaded zips. |
 | `MAX_UPLOAD_MB` | `300` | Largest single photo that admin uploads accept. |
 

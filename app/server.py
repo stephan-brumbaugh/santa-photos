@@ -36,7 +36,7 @@ ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "").strip()
 SITE_TITLE = os.environ.get("SITE_TITLE", "Breakfast with Santa")
 SITE_SUBTITLE = os.environ.get("SITE_SUBTITLE", "Your photos from the craft show")
-FOLDER_LABEL = os.environ.get("FOLDER_LABEL", "Family")
+FOLDER_LABEL = os.environ.get("FOLDER_LABEL", "Group")
 ZIP_NAME = os.environ.get("ZIP_NAME", "Breakfast-with-Santa-Photos")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "300"))
@@ -218,8 +218,8 @@ def home_html() -> bytes:
     if len(folders) > 6:
         opts = "".join(f'<option value="{esc(f["name"])}">{esc(FOLDER_LABEL)} {esc(f["name"])}</option>' for f in folders)
         jump = f"""<form class="jump" onsubmit="location='/f/'+encodeURIComponent(this.f.value);return false">
-<label>Know your number? <select name="f">{opts}</select></label><button class="btn ghost">Go</button></form>"""
-    sub = f"""<p class="lede">{total} photos in {len(folders)} groups. Find your family's number below, or grab everything at once.</p>
+<label>Jump to <select name="f">{opts}</select></label><button class="btn ghost">Go</button></form>"""
+    sub = f"""<p class="lede">{total} photos in {len(folders)} groups. Look through the groups to find your family, or download everything at once.</p>
 <div class="actions"><a class="btn" href="/zip/all" download>⬇ Download all photos <small>{human_size(total_bytes)} zip</small></a>{jump}</div>""" if folders else ""
     body = header(sub) + f'<main class="wrap">{grid}</main>' + footer()
     return page(SITE_TITLE, body)
@@ -276,9 +276,9 @@ Photos already uploaded are skipped, so it's safe to run again.</p>
 <div id="prog" class="prog" hidden><div class="bar"><i></i></div><p class="ptext"></p></div>
 <p class="hint">Uploading 1&nbsp;GB takes a few minutes on home Wi-Fi. Do this on your home network at <code>http://&lt;truenas-ip&gt;:13110/admin</code> — it's faster and avoids reverse-proxy upload limits.</p></section>
 <section class="panel"><h2>2 · Links to send</h2>
-<p>Link to the whole site<span class="ifcode"> (includes the access code, so people go straight in)</span>:</p>
+<p><b>Send this one link to everyone.</b> It opens the whole site with every group<span class="ifcode"> (includes the access code, so people go straight in)</span>:</p>
 <div class="linkrow"><input id="sitelink" readonly><button class="btn small copy" data-for="sitelink">Copy</button></div>
-<p>Or a direct link for each group:</p><table id="links"><tbody></tbody></table></section>
+<p>Optional: a direct link to each group, if you ever want to send one to a single family.</p><table id="links"><tbody></tbody></table></section>
 </main><script>window.BASE_URL={json.dumps(base_url)};</script><script src="/static/admin.js?v=3" defer></script>"""
     return page("Photo admin", body)
 

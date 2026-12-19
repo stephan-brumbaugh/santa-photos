@@ -16,10 +16,10 @@ services:
     environment:
       ADMIN_PASSWORD: "change-me-please"     # for http://<truenas-ip>:13110/admin (any username)
       PUBLIC_URL: "https://santa.example.com"  # the address people will use (your reverse-proxy domain)
-      ACCESS_CODE: "santa2026"               # visitors need this; the links from /admin include it. "" = no code
+      ACCESS_CODE: "santa2026"               # visitors need this; the site link from /admin includes it. "" = no code
       SITE_TITLE: "Breakfast with Santa"
       SITE_SUBTITLE: "Your photos from the craft show"
-      FOLDER_LABEL: "Family"                 # folders show as "Family 01", "Family 02", …
+      FOLDER_LABEL: "Group"                  # folders show as "Group 01", "Group 02", …
       ZIP_NAME: "Breakfast-with-Santa-Photos"
       TZ: America/Chicago
     volumes:
