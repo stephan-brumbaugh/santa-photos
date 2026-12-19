@@ -2,7 +2,7 @@
 
 A small self-hosted gallery for handing out Breakfast with Santa photos.
 
-- **Visitors** see every numbered folder as a group ("Group 01", "Group 02", …), and they browse to find their own family. They can open photos full screen, swipe through them, and download one photo, one group as a zip, or **all photos** as one zip. On phones, **Save to phone** puts a photo straight into the camera roll.
+- **Visitors** see every numbered folder as a group ("Group 01", "Group 02", …), and they browse to find their own family. They can open photos full screen, swipe through them, and download one photo or a whole group as a zip. There is deliberately no "download everything" button. On phones, **Save to phone** puts a photo straight into the camera roll.
 - **Access code.** Visitors need the code, but the links you copy from the admin page already include it, so people just tap the link and go straight in. The site also tells search engines to stay away.
 - **Admin at `/admin`, protected by a password.** Drag your `100CANON` folder in from your browser to upload, and copy the links to send to each family.
 
@@ -36,7 +36,7 @@ Do this on your home network so it's fast and avoids proxy upload limits. Open *
 
 ### 5. Reverse proxy
 
-Point your domain at `http://<truenas-ip>:13110`. For downloads of the 1 GB "all photos" zip:
+Point your domain at `http://<truenas-ip>:13110`. For group zip downloads (the largest group is about 100 MB):
 
 - **Nginx Proxy Manager:** add a Proxy Host, turn on SSL (Let's Encrypt, Force SSL), and put this in **Advanced**:
   ```nginx

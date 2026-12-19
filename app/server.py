@@ -203,7 +203,6 @@ def footer() -> str:
 def home_html() -> bytes:
     folders = list_folders()
     total = sum(f["count"] for f in folders)
-    total_bytes = sum(f["bytes"] for f in folders)
     cards = []
     for f in folders:
         n = f["name"]
@@ -215,12 +214,12 @@ def home_html() -> bytes:
     else:
         grid = f'<div class="grid folders">{"".join(cards)}</div>'
     jump = ""
-    if len(folders) > 6:
+    if len(folders) > 1:
         opts = "".join(f'<option value="{esc(f["name"])}">{esc(FOLDER_LABEL)} {esc(f["name"])}</option>' for f in folders)
         jump = f"""<form class="jump" onsubmit="location='/f/'+encodeURIComponent(this.f.value);return false">
 <label>Jump to <select name="f">{opts}</select></label><button class="btn ghost">Go</button></form>"""
-    sub = f"""<p class="lede">{total} photos in {len(folders)} groups. Look through the groups to find your family, or download everything at once.</p>
-<div class="actions"><a class="btn" href="/zip/all" download>⬇ Download all photos <small>{human_size(total_bytes)} zip</small></a>{jump}</div>""" if folders else ""
+    sub = f"""<p class="lede">{total} photos in {len(folders)} groups. Look through the groups to find your family, then download your photos one at a time or as a set.</p>
+<div class="actions">{jump}</div>""" if folders else ""
     body = header(sub) + f'<main class="wrap">{grid}</main>' + footer()
     return page(SITE_TITLE, body)
 
@@ -443,20 +442,17 @@ class Handler(BaseHTTPRequestHandler):
         return self.not_found()
 
     def send_zip(self, which: str):
-        if which == "all":
-            folders = [f["name"] for f in list_folders()]
-            name = f"{ZIP_NAME}.zip"
-        else:
-            if not list_photos(which):
-                return self.not_found()
-            folders = [which]
-            name = f"{ZIP_NAME}-{FOLDER_LABEL}-{which}.zip".replace(" ", "-")
+        # Only one group per zip; there is deliberately no "everything" download.
+        if not list_photos(which):
+            return self.not_found()
+        folders = [which]
+        name = f"{ZIP_NAME}-{FOLDER_LABEL}-{which}.zip".replace(" ", "-")
         files = []
         for fo in folders:
             for p in list_photos(fo):
                 src = photo_path(fo, p["name"])
                 if src:
-                    arc = f"{fo}/{p['name']}" if which == "all" else f"{FOLDER_LABEL}-{fo}/{p['name']}".replace(" ", "-")
+                    arc = f"{FOLDER_LABEL}-{fo}/{p['name']}".replace(" ", "-")
                     files.append((src, arc))
         if not files:
             return self.not_found()
