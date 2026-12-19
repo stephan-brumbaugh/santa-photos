@@ -101,3 +101,29 @@ main.wrap{padding-top:28px;padding-bottom:40px}
 #links td:last-child{white-space:nowrap;text-align:right}
 .linkbtn{background:none;border:0;color:var(--berry);font:700 13px "Nunito Sans",sans-serif;cursor:pointer;padding:4px 6px}
 code{background:#f1ead9;padding:1px 6px;border-radius:6px;font-size:.92em}
+
+/* admin tabs + visits */
+.tabs{display:flex;gap:6px;margin-top:14px}
+.tab{color:#cfe0d7;text-decoration:none;font-weight:700;font-size:14px;padding:7px 14px;border-radius:999px}
+.tab:hover{color:#fff;background:rgba(255,255,255,.08)}
+.tab.on{background:var(--cream);color:var(--pine)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px;font-weight:600}
+.updated{color:var(--muted);font-size:13px;font-weight:400}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+.kpi{background:var(--paper);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+.kpi .k{color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-family:Fraunces,Georgia,serif;font-size:30px;font-weight:600;color:var(--pine);line-height:1.2;margin-top:4px}
+.kpi .s{color:var(--muted);font-size:13px;min-height:1em}
+.days{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;align-items:end;height:170px;padding-top:6px}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.day i{display:block;width:100%;max-width:34px;min-height:2px;background:var(--pine);border-radius:5px 5px 2px 2px}
+.day .n{font-size:12px;font-weight:700;color:var(--pine)}
+.day .d{font-size:11px;color:var(--muted)}
+table.stats{width:100%;border-collapse:collapse;font-size:14.5px}
+table.stats th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1.5px solid var(--line)}
+table.stats td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.stats td.none{color:var(--muted);border:0}
+.nowrap{white-space:nowrap}
+.muted{color:var(--muted)}
+.tag{background:#eef3ef;color:var(--pine);border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px}
+.visits .panel{overflow-x:auto}

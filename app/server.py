@@ -12,6 +12,9 @@ import hashlib
 import hmac
 import html
 import io
+import ipaddress
+import secrets
+import sqlite3
 import json
 import os
 import re
@@ -175,6 +178,63 @@ def access_token() -> str:
     return hmac.new(ACCESS_CODE.encode(), b"santa-photos-access", hashlib.sha256).hexdigest()[:32]
 
 
+# ---------------------------------------------------------------- visit counter
+STATS_DB = DATA_DIR / "stats.db"
+_db_lock = threading.Lock()
+_db = sqlite3.connect(STATS_DB, check_same_thread=False)
+_db.execute("""CREATE TABLE IF NOT EXISTS events (
+    ts INTEGER NOT NULL, kind TEXT NOT NULL, grp TEXT, item TEXT,
+    visitor TEXT, device TEXT, home INTEGER NOT NULL DEFAULT 0)""")
+_db.execute("CREATE INDEX IF NOT EXISTS events_ts ON events(ts)")
+_db.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)")
+_db.commit()
+_row = _db.execute("SELECT v FROM meta WHERE k='salt'").fetchone()
+if _row:
+    VISITOR_SALT = _row[0]
+else:
+    VISITOR_SALT = secrets.token_hex(16)
+    _db.execute("INSERT INTO meta VALUES ('salt', ?)", (VISITOR_SALT,))
+    _db.commit()
+
+
+def device_of(ua: str) -> str:
+    ua = ua or ""
+    for needle, name in (("iPad", "iPad"), ("iPhone", "iPhone"), ("Android", "Android"), ("Windows", "Windows"),
+                         ("Macintosh", "Mac"), ("CrOS", "Chromebook"), ("Linux", "Linux")):
+        if needle in ua:
+            return name
+    return "Other"
+
+
+def is_private(ip: str) -> bool:
+    try:
+        a = ipaddress.ip_address(ip)
+        return a.is_private or a.is_loopback or a.is_link_local
+    except ValueError:
+        return False
+
+
+def record_event(ip: str, ua: str, kind: str, grp: str | None = None, item: str | None = None):
+    """Store one visit event. Visitors are a salted hash of their address, never the address itself."""
+    if re.search(r"bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python-", ua or "", re.I):
+        return
+    visitor = hashlib.sha256(f"{VISITOR_SALT}|{ip}|{device_of(ua)}".encode()).hexdigest()[:10]
+    try:
+        with _db_lock:
+            _db.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",
+                        (int(time.time()), kind, grp, item, visitor, device_of(ua), 1 if is_private(ip) else 0))
+            _db.commit()
+    except Exception as e:  # noqa: BLE001
+        print(f"[stats] {e}", flush=True)
+
+
+def stats_json() -> bytes:
+    with _db_lock:
+        rows = _db.execute("SELECT ts, kind, grp, item, visitor, device, home FROM events ORDER BY ts DESC LIMIT 20000").fetchall()
+    keys = ("ts", "kind", "grp", "item", "visitor", "device", "home")
+    return json.dumps({"events": [dict(zip(keys, r)) for r in rows], "label": FOLDER_LABEL}).encode()
+
+
 # ---------------------------------------------------------------- HTML
 def page(title: str, body: str, *, extra_head: str = "", body_class: str = "") -> bytes:
     return f"""<!doctype html>
@@ -264,8 +324,28 @@ def gate_html(wrong: bool) -> bytes:
     return page(SITE_TITLE, body)
 
 
+def admin_header(active: str) -> str:
+    tabs = [("upload", "/admin", "Photos &amp; links"), ("visits", "/admin/visits", "Visits")]
+    nav = "".join(f'<a class="tab{" on" if k == active else ""}" href="{h}">{t}</a>' for k, h, t in tabs)
+    return f"""<header class="hero slim"><div class="wrap"><a class="back" href="/">← View site</a><h1>Photo admin</h1>
+<nav class="tabs">{nav}</nav></div></header>"""
+
+
+def visits_html() -> bytes:
+    body = admin_header("visits") + """<main class="wrap admin visits">
+<div class="toolbar"><label><input type="checkbox" id="inclHome"> Include visits from my home network</label>
+<span class="updated" id="updated"></span></div>
+<div class="kpis" id="kpis"></div>
+<section class="panel"><h2>Last 14 days</h2><div class="days" id="days"></div></section>
+<section class="panel"><h2>By group</h2><table class="stats" id="groups"></table></section>
+<section class="panel"><h2>Recent activity</h2><table class="stats" id="recent"></table>
+<p class="hint">Each visitor is a short code made from their internet address and device type, so you can tell people apart without storing who they are. People sharing one Wi-Fi network can show up as one visitor.</p></section>
+</main><script src="/static/visits.js?v=1" defer></script>"""
+    return page("Visits · Photo admin", body)
+
+
 def admin_html(base_url: str) -> bytes:
-    body = f"""<header class="hero slim"><div class="wrap"><a class="back" href="/">← View site</a><h1>Photo admin</h1></div></header>
+    body = admin_header("upload") + f"""
 <main class="wrap admin" data-code="{esc(ACCESS_CODE)}" data-label="{esc(FOLDER_LABEL)}">
 <section class="panel"><h2>1 · Upload photos</h2>
 <p>Drag your whole <b>100CANON</b> folder onto the box (or click it and pick the folder). Each numbered folder inside becomes one group.
@@ -337,6 +417,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         with open(path, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile, 1024 * 256)
+
+    def client_ip(self) -> str:
+        peer = self.client_address[0]
+        fwd = self.headers.get("X-Forwarded-For", "")
+        if fwd and is_private(peer):  # only trust the header when it comes from your own proxy
+            return fwd.split(",")[0].strip()
+        return peer
+
+    def track(self, kind: str, grp: str | None = None, item: str | None = None):
+        if self.command != "GET" or self.headers.get("If-None-Match"):
+            return
+        rng = self.headers.get("Range", "")
+        if rng and not rng.startswith("bytes=0-"):
+            return  # resumed/partial download: already counted
+        record_event(self.client_ip(), self.headers.get("User-Agent", ""), kind, grp, item)
 
     # ---------- auth
     def cookies(self) -> dict:
@@ -415,14 +510,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, gate_html(True))
         if not self.has_access():
             if path == "/" or path.startswith("/f/"):
+                self.track("locked")
                 return self.send(200, gate_html(False), headers={"Cache-Control": "no-store"})
             return self.send(403, b"Forbidden", "text/plain")
 
         if path == "/":
+            self.track("home")
             return self.send(200, home_html(), headers={"Cache-Control": "no-store"})
         parts = [p for p in path.split("/") if p]
         if len(parts) == 2 and parts[0] == "f":
             body = folder_html(parts[1])
+            if body:
+                self.track("group", parts[1])
             return self.send(200, body, headers={"Cache-Control": "no-store"}) if body else self.not_found()
         if len(parts) == 3 and parts[0] in ("thumb", "view", "orig"):
             src = photo_path(parts[1], parts[2])
@@ -431,6 +530,7 @@ class Handler(BaseHTTPRequestHandler):
             if parts[0] == "orig":
                 ctype = {".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}.get(src.suffix.lower(), "image/jpeg")
                 dl = f"{FOLDER_LABEL}-{parts[1]}-{src.name}".replace(" ", "-")
+                self.track("photo", parts[1], src.name)
                 return self.send_file(src, ctype, download_name=dl)
             try:
                 return self.send_file(rendition(src, parts[0]), "image/jpeg", cache="private, max-age=604800")
@@ -456,6 +556,7 @@ class Handler(BaseHTTPRequestHandler):
                     files.append((src, arc))
         if not files:
             return self.not_found()
+        self.track("zip", which)
         # Photos are already compressed, so they're stored as-is. That lets the exact zip size be
         # worked out ahead of time and sent as Content-Length (browsers then show real progress).
         size = zip_size(files)
@@ -478,6 +579,10 @@ class Handler(BaseHTTPRequestHandler):
             proto = self.headers.get("X-Forwarded-Proto", "http")
             host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", f"localhost:{PORT}")
             return self.send(200, admin_html(PUBLIC_URL or f"{proto}://{host}"), headers={"Cache-Control": "no-store"})
+        if path in ("/admin/visits", "/admin/visits/"):
+            return self.send(200, visits_html(), headers={"Cache-Control": "no-store"})
+        if path == "/admin/api/stats":
+            return self.send(200, stats_json(), "application/json", {"Cache-Control": "no-store"})
         if path == "/admin/api/list":
             data = {f["name"]: {p["name"]: p["bytes"] for p in list_photos(f["name"])} for f in list_folders()}
             return self.send(200, json.dumps(data).encode(), "application/json", {"Cache-Control": "no-store"})
